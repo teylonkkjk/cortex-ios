@@ -5,64 +5,52 @@ import {
   FileText,
   Lock,
   Menu,
+  MoreHorizontal,
   Network,
   Search,
   Settings,
   Table2,
+  Undo2,
 } from 'lucide-react';
-import { BlockEditor } from './components/BlockEditor';
-import { CommandPalette } from './components/CommandPalette';
-import { DailyNotesView } from './components/DailyNotesView';
-import { DatabaseView } from './components/DatabaseView';
-import { GraphView } from './components/GraphView';
-import { PinLockScreen } from './components/PinLockScreen';
-import { SettingsModal } from './components/SettingsModal';
-import { Sidebar } from './components/Sidebar';
-import { useCortexStore } from './core/useCortexStore';
+import { DailyNotesView } from './features/daily/DailyNotesView';
+import { DatabaseView } from './features/database/DatabaseView';
+import { BlockEditor } from './features/editor/BlockEditor';
+import { GraphView } from './features/graph/GraphView';
+import { CommandSheet } from './features/search/CommandSheet';
+import { PinLockScreen } from './features/security/PinLockScreen';
+import { SettingsSheet } from './features/settings/SettingsSheet';
+import { VaultDrawer } from './features/sidebar/VaultDrawer';
+import { CortexProvider, useCortex } from './state/CortexContext';
+import { useVisualViewport } from './state/useVisualViewport';
+import { Toast } from './ui/Toast';
 
-export function App() {
-  const {
-    vault,
-    locked,
-    activePage,
-    setActiveTab,
-    selectPage,
-    createPage,
-    openOrCreateByTitle,
-    openOrCreateDailyNote,
-    updatePage,
-    deletePage,
-    importMarkdownFiles,
-    selectCollection,
-    createCollection,
-    addRecord,
-    updateRecord,
-    deleteRecord,
-    updateSettings,
-    setPinCode,
-    tryUnlock,
-    lockNow,
-    restoreVaultFromJson,
-    resetStarterVault,
-  } = useCortexStore();
+function CortexShell() {
+  useVisualViewport();
+  const { vault, activePage, locked, canUndo, undo, lockNow, dispatch } = useCortex();
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pageActionsOpen, setPageActionsOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (document.activeElement?.tagName !== 'TEXTAREA' && document.activeElement?.tagName !== 'INPUT') {
+          e.preventDefault();
+          undo();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [undo]);
 
   if (locked) {
-    return <PinLockScreen onUnlock={tryUnlock} />;
+    return <PinLockScreen />;
   }
 
   return (
@@ -71,14 +59,16 @@ export function App() {
         <div className="cortex-topbar-left">
           {!vault.settings.focusMode && (
             <button
+              type="button"
               className="icon-btn"
               title="Abrir painel de notas"
-              onClick={() => setSidebarOpen(true)}
+              onClick={() => setDrawerOpen(true)}
             >
-              <Menu size={19} />
+              <Menu size={20} />
             </button>
           )}
           <button
+            type="button"
             className="cortex-brand-pill"
             onClick={() => setCommandOpen(true)}
           >
@@ -88,7 +78,18 @@ export function App() {
         </div>
 
         <div className="cortex-topbar-right">
+          {canUndo && (
+            <button
+              type="button"
+              className="icon-btn"
+              title="Desfazer"
+              onClick={undo}
+            >
+              <Undo2 size={18} />
+            </button>
+          )}
           <button
+            type="button"
             className="icon-btn"
             title="Busca rápida (⌘K)"
             onClick={() => setCommandOpen(true)}
@@ -96,18 +97,35 @@ export function App() {
             <Search size={18} />
           </button>
           <button
+            type="button"
             className="icon-btn accent"
             title="Nova nota"
-            onClick={() => createPage()}
+            onClick={() => dispatch({ type: 'CREATE_PAGE' })}
           >
-            <FilePlus2 size={17} />
+            <FilePlus2 size={18} />
           </button>
+          {vault.activeTab === 'notes' && activePage && (
+            <button
+              type="button"
+              className="icon-btn"
+              title="Opções da nota"
+              onClick={() => setPageActionsOpen(true)}
+            >
+              <MoreHorizontal size={19} />
+            </button>
+          )}
           {vault.settings.pinEnabled && (
-            <button className="icon-btn" title="Bloquear Vault" onClick={lockNow}>
+            <button
+              type="button"
+              className="icon-btn"
+              title="Bloquear Vault"
+              onClick={lockNow}
+            >
               <Lock size={17} />
             </button>
           )}
           <button
+            type="button"
             className="icon-btn"
             title="Ajustes"
             onClick={() => setSettingsOpen(true)}
@@ -119,118 +137,76 @@ export function App() {
 
       <div className="cortex-workspace">
         {!vault.settings.focusMode && (
-          <Sidebar
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-            pages={vault.pages}
-            activePageId={vault.activePageId}
-            onSelectPage={selectPage}
-            onCreatePage={createPage}
-            onDeletePage={deletePage}
-          />
+          <VaultDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
         )}
 
         <main className="cortex-main">
           {vault.activeTab === 'notes' && activePage && (
             <BlockEditor
               page={activePage}
-              allPages={vault.pages}
-              focusMode={vault.settings.focusMode}
-              onToggleFocusMode={() =>
-                updateSettings({ focusMode: !vault.settings.focusMode })
-              }
-              onUpdatePage={updatePage}
-              onOpenWikilink={openOrCreateByTitle}
-              onSelectPage={selectPage}
+              actionsOpen={pageActionsOpen}
+              onOpenActions={() => setPageActionsOpen(true)}
+              onCloseActions={() => setPageActionsOpen(false)}
             />
           )}
 
-          {vault.activeTab === 'database' && (
-            <DatabaseView
-              collections={vault.collections}
-              activeCollectionId={vault.activeCollectionId}
-              records={vault.records}
-              pages={vault.pages}
-              onSelectCollection={selectCollection}
-              onCreateCollection={createCollection}
-              onAddRecord={addRecord}
-              onUpdateRecord={updateRecord}
-              onDeleteRecord={deleteRecord}
-              onSelectPage={selectPage}
-            />
-          )}
+          {vault.activeTab === 'database' && <DatabaseView />}
 
-          {vault.activeTab === 'graph' && (
-            <GraphView
-              pages={vault.pages}
-              activePageId={vault.activePageId}
-              accentColor={vault.settings.accentColor}
-              onSelectPage={selectPage}
-            />
-          )}
+          {vault.activeTab === 'graph' && <GraphView />}
 
-          {vault.activeTab === 'daily' && (
-            <DailyNotesView
-              pages={vault.pages}
-              onOpenDaily={openOrCreateDailyNote}
-              onSelectPage={selectPage}
-            />
-          )}
+          {vault.activeTab === 'daily' && <DailyNotesView />}
         </main>
       </div>
 
-      <nav className="cortex-bottom-nav">
-        <button
-          className={`bottom-tab-btn ${vault.activeTab === 'notes' ? 'active' : ''}`}
-          onClick={() => setActiveTab('notes')}
-        >
-          <FileText size={18} />
-          <span>Notas</span>
-        </button>
-        <button
-          className={`bottom-tab-btn ${vault.activeTab === 'database' ? 'active' : ''}`}
-          onClick={() => setActiveTab('database')}
-        >
-          <Table2 size={18} />
-          <span>Bases</span>
-        </button>
-        <button
-          className={`bottom-tab-btn ${vault.activeTab === 'graph' ? 'active' : ''}`}
-          onClick={() => setActiveTab('graph')}
-        >
-          <Network size={18} />
-          <span>Grafo</span>
-        </button>
-        <button
-          className={`bottom-tab-btn ${vault.activeTab === 'daily' ? 'active' : ''}`}
-          onClick={() => setActiveTab('daily')}
-        >
-          <Calendar size={18} />
-          <span>Diário</span>
-        </button>
-      </nav>
+      {!vault.settings.focusMode && (
+        <nav className="cortex-bottom-nav">
+          <button
+            type="button"
+            className={`bottom-tab-btn ${vault.activeTab === 'notes' ? 'active' : ''}`}
+            onClick={() => dispatch({ type: 'SET_TAB', tab: 'notes' })}
+          >
+            <FileText size={18} />
+            <span>Notas</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-tab-btn ${vault.activeTab === 'database' ? 'active' : ''}`}
+            onClick={() => dispatch({ type: 'SET_TAB', tab: 'database' })}
+          >
+            <Table2 size={18} />
+            <span>Bases</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-tab-btn ${vault.activeTab === 'graph' ? 'active' : ''}`}
+            onClick={() => dispatch({ type: 'SET_TAB', tab: 'graph' })}
+          >
+            <Network size={18} />
+            <span>Grafo</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-tab-btn ${vault.activeTab === 'daily' ? 'active' : ''}`}
+            onClick={() => dispatch({ type: 'SET_TAB', tab: 'daily' })}
+          >
+            <Calendar size={18} />
+            <span>Diário</span>
+          </button>
+        </nav>
+      )}
 
-      <CommandPalette
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-        pages={vault.pages}
-        onSelectPage={selectPage}
-        onCreatePage={(title) => createPage({ title })}
-        onSwitchTab={setActiveTab}
-        onOpenDaily={() => openOrCreateDailyNote()}
-      />
-
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        vault={vault}
-        onUpdateSettings={updateSettings}
-        onSetPin={setPinCode}
-        onImportMarkdown={importMarkdownFiles}
-        onRestoreJson={restoreVaultFromJson}
-        onResetVault={resetStarterVault}
-      />
+      <CommandSheet open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Toast />
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <CortexProvider>
+      <CortexShell />
+    </CortexProvider>
   );
 }
 

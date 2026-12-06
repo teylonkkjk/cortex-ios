@@ -43,7 +43,7 @@ export type DatabaseStatus = 'Backlog' | 'Em progresso' | 'Revisão' | 'Concluí
 
 export type DatabasePriority = 'Alta' | 'Média' | 'Baixa';
 
-export type DatabaseViewMode = 'table' | 'kanban' | 'list';
+export type DatabaseViewMode = 'list' | 'kanban' | 'table';
 
 export interface DatabaseCollection {
   id: string;
@@ -116,4 +116,10 @@ export interface PageTemplate {
   cover: string;
   tags: string[];
   blocks: Omit<Block, 'id'>[];
+}
+
+export interface PageTreeNode {
+  page: NotePage;
+  depth: number;
+  children: PageTreeNode[];
 }

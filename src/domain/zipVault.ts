@@ -1,4 +1,4 @@
-import { pageToMarkdown, sanitizeSlug } from './markdownEngine';
+import { pageToMarkdown, sanitizeSlug } from './markdown';
 import type { NotePage } from './types';
 
 export interface ZipEntryInput {

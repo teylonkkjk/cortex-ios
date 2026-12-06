@@ -1,5 +1,5 @@
-import { createStarterVault } from './starterVault';
-import type { VaultState } from './types';
+import { createStarterVault } from '../domain/starterVault';
+import type { VaultState } from '../domain/types';
 
 const DB_NAME = 'cortex_vault_db_v1';
 const STORE_NAME = 'vault_store';
@@ -113,7 +113,7 @@ export function parseVaultJson(raw: string): VaultState {
 
   const starter = createStarterVault();
   return {
-    version: typeof parsed.version === 'number' ? parsed.version : 1,
+    version: typeof parsed.version === 'number' ? parsed.version : 2,
     pages: parsed.pages,
     collections: parsed.collections.length > 0 ? parsed.collections : starter.collections,
     records: parsed.records,

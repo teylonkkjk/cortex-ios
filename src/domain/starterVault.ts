@@ -1,4 +1,4 @@
-import { formatDateKey } from './markdownEngine';
+import { formatDateKey } from './markdown';
 import type {
   DatabaseCollection,
   DatabaseRecord,
@@ -114,7 +114,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-w3',
           type: 'todo',
           checked: true,
-          content: 'Digite / em qualquer bloco para trocar o tipo ou criar checklists',
+          content: 'Toque em qualquer bloco para abrir a barra rápida ou digite / para mudar o tipo',
         },
         {
           id: 'blk-w4',
@@ -126,7 +126,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-w5',
           type: 'todo',
           checked: false,
-          content: 'Explore as visões Table e Kanban na aba Bases e o Grafo na aba Grafo',
+          content: 'Explore as visões Lista e Kanban na aba Bases e o Grafo na aba Grafo',
         },
         {
           id: 'blk-w6',
@@ -220,13 +220,13 @@ export function createStarterVault(): VaultState {
           id: 'blk-rm2',
           type: 'todo',
           checked: true,
-          content: 'Editor em blocos com modo Markdown bruto sincronizado #editor',
+          content: 'Editor mobile em tela cheia com barra de edição flutuante #editor',
         },
         {
           id: 'blk-rm3',
           type: 'todo',
           checked: true,
-          content: 'Grafo Canvas interativo com zoom, pan e foco no nó #obsidian',
+          content: 'Grafo Canvas com pinch-to-zoom, pan e card de preview #obsidian',
         },
         {
           id: 'blk-rm4',
@@ -238,7 +238,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-rm5',
           type: 'code',
           language: 'bash',
-          content: 'npm run build && npx cap sync ios\n# Exportar vault em Settings -> Exportar .zip Markdown',
+          content: 'npm run build && npx cap sync ios\n# Exportar vault em Ajustes -> Exportar Vault .zip',
         },
       ],
     },
@@ -281,7 +281,7 @@ export function createStarterVault(): VaultState {
         {
           id: 'blk-sc6',
           type: 'bullet',
-          content: 'Cmd+K (ou botão Buscar) — Paleta de comandos global',
+          content: 'Menu ⋯ no topo — Capa, Favorito, Subpágina, Duplicar e Markdown bruto',
         },
       ],
     },
@@ -391,7 +391,7 @@ export function createStarterVault(): VaultState {
     {
       id: 'rec-2',
       collectionId: 'col-tasks',
-      title: 'Publicar versão 1.0 no iPhone via Sideloadly',
+      title: 'Publicar versão 2.0 mobile-first no iPhone via Sideloadly',
       status: 'Revisão',
       priority: 'Alta',
       dueDate: todayKey,
@@ -456,7 +456,7 @@ export function createStarterVault(): VaultState {
   ];
 
   return {
-    version: 1,
+    version: 2,
     pages,
     collections,
     records,

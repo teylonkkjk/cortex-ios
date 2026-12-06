@@ -121,18 +121,8 @@ export function pageToMarkdown(page: NotePage): string {
     '',
   ];
 
-  let numberedRun = 0;
-  const lines: string[] = [];
-  for (const block of page.blocks) {
-    if (block.type === 'numbered') {
-      numberedRun += 1;
-    } else {
-      numberedRun = 0;
-    }
-    lines.push(blockToMarkdown(block, numberedRun));
-  }
-
-  return `${frontmatter.join('\n')}${lines.join('\n\n')}`.trimEnd() + '\n';
+  const body = blocksToPlainMarkdown(page.blocks);
+  return `${frontmatter.join('\n')}${body}`.trimEnd() + '\n';
 }
 
 export function blocksToPlainMarkdown(blocks: Block[]): string {
@@ -149,16 +139,18 @@ export function blocksToPlainMarkdown(blocks: Block[]): string {
   return lines.join('\n\n');
 }
 
-function createBlock(
-  type: BlockType,
-  content: string,
+export function createEmptyBlock(
+  type: BlockType = 'paragraph',
+  content = '',
   extra?: Partial<Pick<Block, 'checked' | 'calloutEmoji' | 'language'>>
 ): Block {
   return {
     id: generateId('blk'),
     type,
     content,
-    ...extra,
+    checked: type === 'todo' ? (extra?.checked ?? false) : undefined,
+    calloutEmoji: type === 'callout' ? (extra?.calloutEmoji ?? '💡') : undefined,
+    language: type === 'code' ? (extra?.language ?? 'typescript') : undefined,
   };
 }
 
@@ -216,24 +208,24 @@ export function markdownToBlocks(markdown: string): {
         i += 1;
       }
       i += 1;
-      blocks.push(createBlock('code', codeLines.join('\n'), { language: lang }));
+      blocks.push(createEmptyBlock('code', codeLines.join('\n'), { language: lang }));
       continue;
     }
 
     if (/^---+$/.test(trimmed) || /^\*\*\*+$/.test(trimmed)) {
-      blocks.push(createBlock('divider', ''));
+      blocks.push(createEmptyBlock('divider', ''));
       i += 1;
       continue;
     }
 
     if (trimmed.startsWith('### ')) {
-      blocks.push(createBlock('h3', trimmed.slice(4)));
+      blocks.push(createEmptyBlock('h3', trimmed.slice(4)));
       i += 1;
       continue;
     }
 
     if (trimmed.startsWith('## ')) {
-      blocks.push(createBlock('h2', trimmed.slice(3)));
+      blocks.push(createEmptyBlock('h2', trimmed.slice(3)));
       i += 1;
       continue;
     }
@@ -243,7 +235,7 @@ export function markdownToBlocks(markdown: string): {
       if (!title && blocks.length === 0) {
         title = h1Text;
       } else {
-        blocks.push(createBlock('h1', h1Text));
+        blocks.push(createEmptyBlock('h1', h1Text));
       }
       i += 1;
       continue;
@@ -252,7 +244,7 @@ export function markdownToBlocks(markdown: string): {
     const todoMatch = /^[-*]\s+\[([ xX])\]\s+(.*)$/.exec(trimmed);
     if (todoMatch) {
       blocks.push(
-        createBlock('todo', todoMatch[2], {
+        createEmptyBlock('todo', todoMatch[2], {
           checked: todoMatch[1].toLowerCase() === 'x',
         })
       );
@@ -261,13 +253,13 @@ export function markdownToBlocks(markdown: string): {
     }
 
     if (/^[-*+]\s+/.test(trimmed)) {
-      blocks.push(createBlock('bullet', trimmed.replace(/^[-*+]\s+/, '')));
+      blocks.push(createEmptyBlock('bullet', trimmed.replace(/^[-*+]\s+/, '')));
       i += 1;
       continue;
     }
 
     if (/^\d+\.\s+/.test(trimmed)) {
-      blocks.push(createBlock('numbered', trimmed.replace(/^\d+\.\s+/, '')));
+      blocks.push(createEmptyBlock('numbered', trimmed.replace(/^\d+\.\s+/, '')));
       i += 1;
       continue;
     }
@@ -281,7 +273,7 @@ export function markdownToBlocks(markdown: string): {
         calloutLines.push(lines[i].trim().replace(/^>\s?/, ''));
         i += 1;
       }
-      blocks.push(createBlock('callout', calloutLines.join('\n'), { calloutEmoji: emoji }));
+      blocks.push(createEmptyBlock('callout', calloutLines.join('\n'), { calloutEmoji: emoji }));
       continue;
     }
 
@@ -292,16 +284,16 @@ export function markdownToBlocks(markdown: string): {
         quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
         i += 1;
       }
-      blocks.push(createBlock('quote', quoteLines.join('\n')));
+      blocks.push(createEmptyBlock('quote', quoteLines.join('\n')));
       continue;
     }
 
-    blocks.push(createBlock('paragraph', line));
+    blocks.push(createEmptyBlock('paragraph', line));
     i += 1;
   }
 
   if (blocks.length === 0) {
-    blocks.push(createBlock('paragraph', ''));
+    blocks.push(createEmptyBlock('paragraph', ''));
   }
 
   return { title, icon, tags, blocks };
