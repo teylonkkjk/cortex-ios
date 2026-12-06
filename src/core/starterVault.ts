@@ -1,0 +1,475 @@
+import { formatDateKey } from './markdownEngine';
+import type {
+  DatabaseCollection,
+  DatabaseRecord,
+  NotePage,
+  PageTemplate,
+  VaultState,
+} from './types';
+
+export const COVER_PRESETS: { id: string; label: string; gradient: string }[] = [
+  { id: 'none', label: 'Sem capa', gradient: 'none' },
+  {
+    id: 'nebula',
+    label: 'Nebula Violet',
+    gradient: 'linear-gradient(135deg, #2e1065 0%, #4c1d95 45%, #0f172a 100%)',
+  },
+  {
+    id: 'aurora',
+    label: 'Aurora Teal',
+    gradient: 'linear-gradient(135deg, #042f2e 0%, #0f766e 50%, #1e1b4b 100%)',
+  },
+  {
+    id: 'sunset',
+    label: 'Copper Dusk',
+    gradient: 'linear-gradient(135deg, #431407 0%, #9a3412 50%, #1e1b4b 100%)',
+  },
+  {
+    id: 'mono',
+    label: 'Obsidian Slate',
+    gradient: 'linear-gradient(135deg, #18181b 0%, #27272a 55%, #09090b 100%)',
+  },
+];
+
+export const PAGE_TEMPLATES: PageTemplate[] = [
+  {
+    id: 'tpl-zettel',
+    name: 'Nota Atômica (Zettelkasten)',
+    icon: '⚛️',
+    description: 'Conceito único, conexões com [[Wikilinks]] e fontes.',
+    cover: COVER_PRESETS[1].gradient,
+    tags: ['zettelkasten', 'conhecimento'],
+    blocks: [
+      { type: 'callout', content: 'Ideia central em 1–2 frases com suas próprias palavras.', calloutEmoji: '🧠' },
+      { type: 'h2', content: 'Desenvolvimento' },
+      { type: 'paragraph', content: 'Explique o mecanismo, exemplo prático ou contra-argumento.' },
+      { type: 'h2', content: 'Conexões' },
+      { type: 'bullet', content: 'Relacionado a [[Arquitetura do Segundo Cérebro]]' },
+      { type: 'bullet', content: 'Referência: #estudo #conceito' },
+    ],
+  },
+  {
+    id: 'tpl-meeting',
+    name: 'Ata & Decisões',
+    icon: '🗓️',
+    description: 'Pauta objetiva, decisões tomadas e próximos passos.',
+    cover: COVER_PRESETS[2].gradient,
+    tags: ['reuniao', 'acao'],
+    blocks: [
+      { type: 'h2', content: 'Participantes & Contexto' },
+      { type: 'bullet', content: 'Objetivo principal do encontro' },
+      { type: 'h2', content: 'Decisões' },
+      { type: 'quote', content: 'Registrar aqui o que foi fechado.' },
+      { type: 'h2', content: 'Action Items' },
+      { type: 'todo', content: 'Definir responsável e prazo no [[Roadmap iOS 2026]]', checked: false },
+    ],
+  },
+  {
+    id: 'tpl-project',
+    name: 'Spec de Projeto',
+    icon: '🚀',
+    description: 'Escopo, entregas técnicas e checklist de lançamento.',
+    cover: COVER_PRESETS[3].gradient,
+    tags: ['projeto', 'spec'],
+    blocks: [
+      { type: 'callout', content: 'Problema que este projeto resolve e critério de sucesso.', calloutEmoji: '🎯' },
+      { type: 'h2', content: 'Arquitetura & Stack' },
+      { type: 'code', language: 'typescript', content: '// Descreva contratos, módulos ou endpoints principais' },
+      { type: 'h2', content: 'Checklist' },
+      { type: 'todo', content: 'Prototipar fluxo principal', checked: false },
+      { type: 'todo', content: 'Validar testes e exportação Markdown', checked: false },
+    ],
+  },
+];
+
+export function createStarterVault(): VaultState {
+  const now = Date.now();
+  const todayKey = formatDateKey(new Date(now));
+
+  const pages: NotePage[] = [
+    {
+      id: 'page-welcome',
+      title: 'Bem-vindo ao Cortex',
+      icon: '🧠',
+      cover: COVER_PRESETS[1].gradient,
+      parentId: null,
+      isFavorite: true,
+      tags: ['cortex', 'guia', 'ios'],
+      createdAt: now - 500_000,
+      updatedAt: now - 10_000,
+      blocks: [
+        {
+          id: 'blk-w1',
+          type: 'callout',
+          calloutEmoji: '✨',
+          content:
+            'Cortex une blocos estilo Notion com [[Wikilinks]], #tags e Grafo interativo estilo Obsidian — 100% offline no iPhone.',
+        },
+        {
+          id: 'blk-w2',
+          type: 'h2',
+          content: 'Por onde começar',
+        },
+        {
+          id: 'blk-w3',
+          type: 'todo',
+          checked: true,
+          content: 'Digite / em qualquer bloco para trocar o tipo ou criar checklists',
+        },
+        {
+          id: 'blk-w4',
+          type: 'todo',
+          checked: false,
+          content: 'Use [[ para conectar notas — ex: [[Arquitetura do Segundo Cérebro]]',
+        },
+        {
+          id: 'blk-w5',
+          type: 'todo',
+          checked: false,
+          content: 'Explore as visões Table e Kanban na aba Bases e o Grafo na aba Grafo',
+        },
+        {
+          id: 'blk-w6',
+          type: 'h2',
+          content: 'Mapa rápido do Vault',
+        },
+        {
+          id: 'blk-w7',
+          type: 'bullet',
+          content: 'Método & Organização: [[Arquitetura do Segundo Cérebro]]',
+        },
+        {
+          id: 'blk-w8',
+          type: 'bullet',
+          content: 'Execução técnica: [[Roadmap iOS 2026]] e [[Guia de Atalhos & Slash]]',
+        },
+        {
+          id: 'blk-w9',
+          type: 'bullet',
+          content: 'Captura rápida: [[Inbox de Ideias]]',
+        },
+        {
+          id: 'blk-w10',
+          type: 'quote',
+          content: 'Suas notas são suas: exporte todo o vault em .md (.zip) a qualquer instante. #offlinefirst',
+        },
+      ],
+    },
+    {
+      id: 'page-second-brain',
+      title: 'Arquitetura do Segundo Cérebro',
+      icon: '🕸️',
+      cover: COVER_PRESETS[2].gradient,
+      parentId: null,
+      isFavorite: true,
+      tags: ['zettelkasten', 'para', 'produtividade'],
+      createdAt: now - 450_000,
+      updatedAt: now - 40_000,
+      blocks: [
+        {
+          id: 'blk-sb1',
+          type: 'paragraph',
+          content:
+            'Combine estrutura hierárquica (Notion) para projetos ativos e ligações em rede (Obsidian) para conhecimento duradouro. Veja também [[Bem-vindo ao Cortex]].',
+        },
+        {
+          id: 'blk-sb2',
+          type: 'h2',
+          content: 'Fluxo diário recomendado',
+        },
+        {
+          id: 'blk-sb3',
+          type: 'numbered',
+          content: 'Capture pensamentos soltos em [[Inbox de Ideias]] ou na Nota Diária.',
+        },
+        {
+          id: 'blk-sb4',
+          type: 'numbered',
+          content: 'Conecte conceitos usando [[Wikilinks]] para gerar backlinks automáticos.',
+        },
+        {
+          id: 'blk-sb5',
+          type: 'numbered',
+          content: 'Transforme ações em itens de database no [[Roadmap iOS 2026]].',
+        },
+        {
+          id: 'blk-sb6',
+          type: 'callout',
+          calloutEmoji: '🔗',
+          content: 'Dica: Abra o painel Backlinks no final da página para ver todas as notas que citam este tema.',
+        },
+      ],
+    },
+    {
+      id: 'page-roadmap',
+      title: 'Roadmap iOS 2026',
+      icon: '📱',
+      cover: COVER_PRESETS[3].gradient,
+      parentId: null,
+      isFavorite: false,
+      tags: ['ios', 'roadmap', 'produto'],
+      createdAt: now - 400_000,
+      updatedAt: now - 60_000,
+      blocks: [
+        {
+          id: 'blk-rm1',
+          type: 'h2',
+          content: 'Marcos de Engenharia',
+        },
+        {
+          id: 'blk-rm2',
+          type: 'todo',
+          checked: true,
+          content: 'Editor em blocos com modo Markdown bruto sincronizado #editor',
+        },
+        {
+          id: 'blk-rm3',
+          type: 'todo',
+          checked: true,
+          content: 'Grafo Canvas interativo com zoom, pan e foco no nó #obsidian',
+        },
+        {
+          id: 'blk-rm4',
+          type: 'todo',
+          checked: false,
+          content: 'Revisar notas ligadas em [[Arquitetura do Segundo Cérebro]] e [[Guia de Atalhos & Slash]]',
+        },
+        {
+          id: 'blk-rm5',
+          type: 'code',
+          language: 'bash',
+          content: 'npm run build && npx cap sync ios\n# Exportar vault em Settings -> Exportar .zip Markdown',
+        },
+      ],
+    },
+    {
+      id: 'page-shortcuts',
+      title: 'Guia de Atalhos & Slash',
+      icon: '⚡',
+      cover: COVER_PRESETS[4].gradient,
+      parentId: 'page-welcome',
+      isFavorite: false,
+      tags: ['atalhos', 'guia'],
+      createdAt: now - 350_000,
+      updatedAt: now - 80_000,
+      blocks: [
+        {
+          id: 'blk-sc1',
+          type: 'h2',
+          content: 'Comandos principais',
+        },
+        {
+          id: 'blk-sc2',
+          type: 'bullet',
+          content: '/h1, /h2, /h3 — Títulos estruturados',
+        },
+        {
+          id: 'blk-sc3',
+          type: 'bullet',
+          content: '/todo — Lista de tarefas interativa',
+        },
+        {
+          id: 'blk-sc4',
+          type: 'bullet',
+          content: '/callout ou /code — Destaques e blocos de código',
+        },
+        {
+          id: 'blk-sc5',
+          type: 'bullet',
+          content: '[[Nome da Nota]] — Autocomplete instantâneo de links internos ([[Bem-vindo ao Cortex]])',
+        },
+        {
+          id: 'blk-sc6',
+          type: 'bullet',
+          content: 'Cmd+K (ou botão Buscar) — Paleta de comandos global',
+        },
+      ],
+    },
+    {
+      id: 'page-inbox',
+      title: 'Inbox de Ideias',
+      icon: '📥',
+      cover: 'none',
+      parentId: null,
+      isFavorite: false,
+      tags: ['inbox', 'ideias'],
+      createdAt: now - 300_000,
+      updatedAt: now - 100_000,
+      blocks: [
+        {
+          id: 'blk-in1',
+          type: 'paragraph',
+          content: 'Área rápida de rascunho antes de organizar em [[Arquitetura do Segundo Cérebro]]. #captura',
+        },
+        {
+          id: 'blk-in2',
+          type: 'todo',
+          checked: false,
+          content: 'Criar nota atômica sobre criptografia local e IndexedDB',
+        },
+        {
+          id: 'blk-in3',
+          type: 'todo',
+          checked: false,
+          content: 'Testar tema OLED Black à noite no iPhone',
+        },
+      ],
+    },
+    {
+      id: `page-daily-${todayKey}`,
+      title: `Diário ${todayKey}`,
+      icon: '📅',
+      cover: 'none',
+      parentId: null,
+      isFavorite: false,
+      isDaily: true,
+      dailyDate: todayKey,
+      tags: ['daily', 'journal'],
+      createdAt: now - 120_000,
+      updatedAt: now - 5_000,
+      blocks: [
+        {
+          id: 'blk-dl1',
+          type: 'callout',
+          calloutEmoji: '☀️',
+          content: `Foco de hoje (${todayKey}): avançar nos itens do [[Roadmap iOS 2026]].`,
+        },
+        {
+          id: 'blk-dl2',
+          type: 'h2',
+          content: 'Prioridades',
+        },
+        {
+          id: 'blk-dl3',
+          type: 'todo',
+          checked: false,
+          content: 'Revisar [[Inbox de Ideias]]',
+        },
+        {
+          id: 'blk-dl4',
+          type: 'h2',
+          content: 'Registro rápido',
+        },
+        {
+          id: 'blk-dl5',
+          type: 'paragraph',
+          content: 'Anotações livres do dia #daily',
+        },
+      ],
+    },
+  ];
+
+  const collections: DatabaseCollection[] = [
+    {
+      id: 'col-tasks',
+      title: 'Tarefas & Sprints',
+      icon: '🗂️',
+      description: 'Quadro estilo Notion para acompanhar entregas, prioridades e links para notas.',
+    },
+    {
+      id: 'col-reading',
+      title: 'Leituras & Referências',
+      icon: '📚',
+      description: 'Acervo de livros, artigos e pesquisas conectadas ao grafo de conhecimento.',
+    },
+  ];
+
+  const records: DatabaseRecord[] = [
+    {
+      id: 'rec-1',
+      collectionId: 'col-tasks',
+      title: 'Configurar fluxo de revisão semanal no Vault',
+      status: 'Em progresso',
+      priority: 'Alta',
+      dueDate: todayKey,
+      tags: ['sistema', 'weekly'],
+      linkedPageId: 'page-second-brain',
+      notes: 'Consolidar notas soltas do Inbox e atualizar links.',
+      createdAt: now - 200_000,
+      updatedAt: now - 50_000,
+    },
+    {
+      id: 'rec-2',
+      collectionId: 'col-tasks',
+      title: 'Publicar versão 1.0 no iPhone via Sideloadly',
+      status: 'Revisão',
+      priority: 'Alta',
+      dueDate: todayKey,
+      tags: ['ios', 'release'],
+      linkedPageId: 'page-roadmap',
+      notes: 'Validar temas Obsidian Dark, Notion Light e OLED Black.',
+      createdAt: now - 180_000,
+      updatedAt: now - 30_000,
+    },
+    {
+      id: 'rec-3',
+      collectionId: 'col-tasks',
+      title: 'Fazer backup em .zip Markdown',
+      status: 'Backlog',
+      priority: 'Média',
+      dueDate: todayKey,
+      tags: ['backup', 'markdown'],
+      linkedPageId: 'page-welcome',
+      notes: 'Exportação portátil compatível com Obsidian Desktop.',
+      createdAt: now - 160_000,
+      updatedAt: now - 20_000,
+    },
+    {
+      id: 'rec-4',
+      collectionId: 'col-tasks',
+      title: 'Definir paleta de atalhos Slash',
+      status: 'Concluído',
+      priority: 'Baixa',
+      dueDate: todayKey,
+      tags: ['ux', 'editor'],
+      linkedPageId: 'page-shortcuts',
+      notes: '11 tipos de blocos prontos.',
+      createdAt: now - 220_000,
+      updatedAt: now - 90_000,
+    },
+    {
+      id: 'rec-5',
+      collectionId: 'col-reading',
+      title: 'How to Take Smart Notes — Sönke Ahrens',
+      status: 'Concluído',
+      priority: 'Alta',
+      dueDate: todayKey,
+      tags: ['zettelkasten', 'livro'],
+      linkedPageId: 'page-second-brain',
+      notes: 'Base conceitual para notas atômicas e backlinks.',
+      createdAt: now - 250_000,
+      updatedAt: now - 120_000,
+    },
+    {
+      id: 'rec-6',
+      collectionId: 'col-reading',
+      title: 'Building a Second Brain — Tiago Forte',
+      status: 'Em progresso',
+      priority: 'Média',
+      dueDate: todayKey,
+      tags: ['para', 'livro'],
+      linkedPageId: 'page-inbox',
+      notes: 'Estrutura PARA integrada com databases.',
+      createdAt: now - 240_000,
+      updatedAt: now - 110_000,
+    },
+  ];
+
+  return {
+    version: 1,
+    pages,
+    collections,
+    records,
+    settings: {
+      theme: 'obsidian',
+      accentColor: '#8b5cf6',
+      fontFamily: 'sans',
+      pinEnabled: false,
+      pinHash: '',
+      focusMode: false,
+    },
+    activeTab: 'notes',
+    activePageId: 'page-welcome',
+    activeCollectionId: 'col-tasks',
+  };
+}
