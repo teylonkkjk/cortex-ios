@@ -4,8 +4,45 @@ import type {
   DatabaseRecord,
   NotePage,
   PageTemplate,
+  StatusPreset,
   VaultState,
 } from './types';
+
+export const DEFAULT_PROJECT_STATUSES = [
+  'Backlog',
+  'Em progresso',
+  'Revisão',
+  'Concluído',
+];
+
+export const DEFAULT_TASK_STATUSES = ['A fazer', 'Feito'];
+
+export const STATUS_PRESETS: StatusPreset[] = [
+  {
+    id: 'simple',
+    label: 'Lista Simples',
+    mode: 'tasks',
+    statuses: ['A fazer', 'Feito'],
+  },
+  {
+    id: 'project',
+    label: 'Projeto / Kanban',
+    mode: 'project',
+    statuses: ['Backlog', 'Em progresso', 'Revisão', 'Concluído'],
+  },
+  {
+    id: 'reading',
+    label: 'Leitura / Estudos',
+    mode: 'project',
+    statuses: ['Quero ler', 'Lendo', 'Concluído'],
+  },
+  {
+    id: 'routine',
+    label: 'Rotina / Hábitos',
+    mode: 'tasks',
+    statuses: ['Pendente', 'Em andamento', 'Feito'],
+  },
+];
 
 export const COVER_PRESETS: { id: string; label: string; gradient: string }[] = [
   { id: 'none', label: 'Sem capa', gradient: 'none' },
@@ -114,7 +151,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-w3',
           type: 'todo',
           checked: true,
-          content: 'Toque em qualquer bloco para abrir a barra rápida ou digite / para mudar o tipo',
+          content: 'Use a barra rápida acima do teclado ou digite / para mudar o tipo do bloco',
         },
         {
           id: 'blk-w4',
@@ -126,7 +163,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-w5',
           type: 'todo',
           checked: false,
-          content: 'Explore as visões Lista e Kanban na aba Bases e o Grafo na aba Grafo',
+          content: 'Na aba Bases, personalize os status para lista simples (A fazer / Feito) ou Kanban de projetos',
         },
         {
           id: 'blk-w6',
@@ -220,7 +257,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-rm2',
           type: 'todo',
           checked: true,
-          content: 'Editor mobile em tela cheia com barra de edição flutuante #editor',
+          content: 'Editor mobile em tela cheia com barra de edição sempre acessível #editor',
         },
         {
           id: 'blk-rm3',
@@ -238,7 +275,7 @@ export function createStarterVault(): VaultState {
           id: 'blk-rm5',
           type: 'code',
           language: 'bash',
-          content: 'npm run build && npx cap sync ios\n# Exportar vault em Ajustes -> Exportar Vault .zip',
+          content: 'npm run build && npx cap sync ios\n# Exportar vault em Ajustes -> Exportar .zip',
         },
       ],
     },
@@ -361,20 +398,69 @@ export function createStarterVault(): VaultState {
 
   const collections: DatabaseCollection[] = [
     {
+      id: 'col-simple',
+      title: 'Lista de Tarefas',
+      icon: '✅',
+      description: 'Lista prática estilo to-do com marcação rápida em 1 toque e status customizáveis.',
+      mode: 'tasks',
+      statuses: [...DEFAULT_TASK_STATUSES],
+    },
+    {
       id: 'col-tasks',
-      title: 'Tarefas & Sprints',
+      title: 'Projetos & Sprints',
       icon: '🗂️',
-      description: 'Quadro estilo Notion para acompanhar entregas, prioridades e links para notas.',
+      description: 'Quadro estilo Notion para entregas, prioridades e links para notas.',
+      mode: 'project',
+      statuses: [...DEFAULT_PROJECT_STATUSES],
     },
     {
       id: 'col-reading',
       title: 'Leituras & Referências',
       icon: '📚',
-      description: 'Acervo de livros, artigos e pesquisas conectadas ao grafo de conhecimento.',
+      description: 'Acervo de livros, artigos e estudos conectados ao seu grafo.',
+      mode: 'project',
+      statuses: ['Quero ler', 'Lendo', 'Concluído'],
     },
   ];
 
   const records: DatabaseRecord[] = [
+    {
+      id: 'rec-s1',
+      collectionId: 'col-simple',
+      title: 'Organizar notas rápidas da semana',
+      status: 'A fazer',
+      priority: 'Alta',
+      dueDate: todayKey,
+      tags: ['rotina'],
+      linkedPageId: 'page-inbox',
+      notes: 'Passar ideias do Inbox para notas conectadas.',
+      createdAt: now - 150_000,
+      updatedAt: now - 15_000,
+    },
+    {
+      id: 'rec-s2',
+      collectionId: 'col-simple',
+      title: 'Exportar backup do Vault em .zip',
+      status: 'A fazer',
+      priority: 'Média',
+      dueDate: todayKey,
+      tags: ['backup'],
+      notes: '',
+      createdAt: now - 140_000,
+      updatedAt: now - 12_000,
+    },
+    {
+      id: 'rec-s3',
+      collectionId: 'col-simple',
+      title: 'Ativar tema OLED Black ou Notion Claro',
+      status: 'Feito',
+      priority: 'Baixa',
+      dueDate: todayKey,
+      tags: ['visual'],
+      notes: '',
+      createdAt: now - 130_000,
+      updatedAt: now - 10_000,
+    },
     {
       id: 'rec-1',
       collectionId: 'col-tasks',
@@ -391,13 +477,13 @@ export function createStarterVault(): VaultState {
     {
       id: 'rec-2',
       collectionId: 'col-tasks',
-      title: 'Publicar versão 2.0 mobile-first no iPhone via Sideloadly',
+      title: 'Publicar versão 2.1 mobile no iPhone via Sideloadly',
       status: 'Revisão',
       priority: 'Alta',
       dueDate: todayKey,
       tags: ['ios', 'release'],
       linkedPageId: 'page-roadmap',
-      notes: 'Validar temas Obsidian Dark, Notion Light e OLED Black.',
+      notes: 'Validar botões no mobile e status editáveis.',
       createdAt: now - 180_000,
       updatedAt: now - 30_000,
     },
@@ -444,7 +530,7 @@ export function createStarterVault(): VaultState {
       id: 'rec-6',
       collectionId: 'col-reading',
       title: 'Building a Second Brain — Tiago Forte',
-      status: 'Em progresso',
+      status: 'Lendo',
       priority: 'Média',
       dueDate: todayKey,
       tags: ['para', 'livro'],
@@ -456,7 +542,7 @@ export function createStarterVault(): VaultState {
   ];
 
   return {
-    version: 2,
+    version: 3,
     pages,
     collections,
     records,
@@ -470,6 +556,6 @@ export function createStarterVault(): VaultState {
     },
     activeTab: 'notes',
     activePageId: 'page-welcome',
-    activeCollectionId: 'col-tasks',
+    activeCollectionId: 'col-simple',
   };
 }

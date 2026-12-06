@@ -93,6 +93,7 @@ body,
   padding: 0;
   height: var(--app-height);
   width: 100%;
+  max-width: 100%;
   background: var(--bg-app);
   color: var(--text-primary);
   overflow: hidden;

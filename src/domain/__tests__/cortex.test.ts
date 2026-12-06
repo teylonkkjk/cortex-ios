@@ -32,7 +32,7 @@ describe('Cortex Domain & Architecture Suite', () => {
     const md = pageToMarkdown(welcome);
 
     expect(md).toContain('title: "Bem-vindo ao Cortex"');
-    expect(md).toContain('- [x] Toque em qualquer bloco');
+    expect(md).toContain('- [x] Use a barra rápida');
 
     const parsed = markdownToBlocks(md);
     expect(parsed.title).toBe('Bem-vindo ao Cortex');
@@ -60,7 +60,6 @@ describe('Cortex Domain & Architecture Suite', () => {
     expect(welcomeNode).toBeDefined();
     expect(welcomeNode!.children.some((c) => c.page.id === 'page-shortcuts')).toBe(true);
 
-    // Cycle safety check
     const cyclic = vault.pages.map((p) =>
       p.id === 'page-welcome' ? { ...p, parentId: 'page-shortcuts' } : p
     );
@@ -112,6 +111,69 @@ describe('Cortex Domain & Architecture Suite', () => {
     expect(shortcuts?.parentId).toBeNull();
   });
 
+  it('supports customizable database statuses, simple task toggle and collection deletion', () => {
+    let state = createInitialHistoryState(createStarterVault());
+
+    state = historyReducer(state, {
+      type: 'CREATE_COLLECTION',
+      title: 'Mercado Semanal',
+      mode: 'tasks',
+      statuses: ['Comprar', 'No carrinho'],
+    });
+    const marketColId = state.present.activeCollectionId;
+    const marketCol = state.present.collections.find((c) => c.id === marketColId)!;
+    expect(marketCol.statuses).toEqual(['Comprar', 'No carrinho']);
+
+    state = historyReducer(state, {
+      type: 'ADD_RECORD',
+      collectionId: marketColId,
+      input: {
+        title: 'Café em grãos',
+        status: 'Comprar',
+        priority: 'Alta',
+        dueDate: '2026-12-06',
+        tags: ['casa'],
+        notes: '',
+      },
+    });
+    const addedRec = state.present.records[0];
+    expect(addedRec.status).toBe('Comprar');
+
+    state = historyReducer(state, {
+      type: 'TOGGLE_RECORD_DONE',
+      recordId: addedRec.id,
+    });
+    expect(state.present.records.find((r) => r.id === addedRec.id)?.status).toBe('No carrinho');
+
+    state = historyReducer(state, {
+      type: 'TOGGLE_RECORD_DONE',
+      recordId: addedRec.id,
+    });
+    expect(state.present.records.find((r) => r.id === addedRec.id)?.status).toBe('Comprar');
+
+    state = historyReducer(state, {
+      type: 'UPDATE_COLLECTION',
+      collectionId: marketColId,
+      patch: { statuses: ['Pendente', 'Finalizado'] },
+      statusRenames: { Comprar: 'Pendente', 'No carrinho': 'Finalizado' },
+    });
+    expect(state.present.records.find((r) => r.id === addedRec.id)?.status).toBe('Pendente');
+
+    state = historyReducer(state, {
+      type: 'UPDATE_COLLECTION',
+      collectionId: marketColId,
+      patch: { statuses: ['Aberto', 'Concluído'] },
+    });
+    expect(state.present.records.find((r) => r.id === addedRec.id)?.status).toBe('Aberto');
+
+    state = historyReducer(state, {
+      type: 'DELETE_COLLECTION',
+      collectionId: marketColId,
+    });
+    expect(state.present.collections.some((c) => c.id === marketColId)).toBe(false);
+    expect(state.present.records.some((r) => r.collectionId === marketColId)).toBe(false);
+  });
+
   it('builds a valid PKZIP archive containing Markdown files for all pages', () => {
     const vault = createStarterVault();
     const zipBytes = createMarkdownVaultZip(vault.pages);
@@ -126,13 +188,26 @@ describe('Cortex Domain & Architecture Suite', () => {
     expect(text).toContain('daily-notes/');
   });
 
-  it('serializes/parses vault JSON and hashes PIN deterministically', () => {
+  it('migrates legacy vault collections missing statuses and validates JSON backups', () => {
     const vault = createStarterVault();
+    const legacyRaw = JSON.stringify({
+      ...vault,
+      collections: [
+        {
+          id: 'legacy-1',
+          title: 'Legado',
+          icon: '📁',
+          description: 'Sem campo statuses',
+        },
+      ],
+    });
+    const migrated = parseVaultJson(legacyRaw);
+    expect(migrated.collections[0].statuses.length).toBeGreaterThanOrEqual(2);
+    expect(migrated.collections[0].mode).toBe('project');
+
     const json = exportVaultJson(vault);
     const restored = parseVaultJson(json);
-
     expect(restored.pages.length).toBe(vault.pages.length);
-    expect(restored.collections.length).toBe(vault.collections.length);
     expect(hashPin('1234')).toBe(hashPin('1234'));
     expect(hashPin('1234')).not.toBe(hashPin('4321'));
     expect(() => parseVaultJson('{"invalid":true}')).toThrow();

@@ -9,6 +9,7 @@ import {
   Smile,
   Star,
   Trash2,
+  Undo2,
 } from 'lucide-react';
 import { COVER_PRESETS } from '../../domain/starterVault';
 import type { NotePage } from '../../domain/types';
@@ -50,7 +51,7 @@ export function PageActionsSheet({
   rawMarkdownMode,
   onToggleMarkdownMode,
 }: PageActionsSheetProps) {
-  const { vault, dispatch, undo, showToast } = useCortex();
+  const { vault, canUndo, dispatch, undo, showToast } = useCortex();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleClose = () => {
@@ -145,6 +146,20 @@ export function PageActionsSheet({
             <FileText size={18} />
             <span>Exportar .md</span>
           </button>
+
+          {canUndo && (
+            <button
+              type="button"
+              className="sheet-action-tile"
+              onClick={() => {
+                undo();
+                handleClose();
+              }}
+            >
+              <Undo2 size={18} />
+              <span>Desfazer última ação</span>
+            </button>
+          )}
         </div>
 
         <div className="sheet-section">

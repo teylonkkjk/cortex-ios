@@ -1,5 +1,9 @@
-import { createStarterVault } from '../domain/starterVault';
-import type { VaultState } from '../domain/types';
+import {
+  createStarterVault,
+  DEFAULT_PROJECT_STATUSES,
+  DEFAULT_TASK_STATUSES,
+} from '../domain/starterVault';
+import type { DatabaseCollection, VaultState } from '../domain/types';
 
 const DB_NAME = 'cortex_vault_db_v1';
 const STORE_NAME = 'vault_store';
@@ -13,6 +17,45 @@ export function hashPin(pin: string): string {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(16);
+}
+
+export function normalizeVaultState(raw: Partial<VaultState>): VaultState {
+  const starter = createStarterVault();
+  const rawCollections = Array.isArray(raw.collections) && raw.collections.length > 0
+    ? raw.collections
+    : starter.collections;
+
+  const normalizedCollections: DatabaseCollection[] = rawCollections.map((col) => {
+    const statuses =
+      Array.isArray(col.statuses) && col.statuses.length >= 2
+        ? col.statuses
+        : col.mode === 'tasks'
+          ? [...DEFAULT_TASK_STATUSES]
+          : [...DEFAULT_PROJECT_STATUSES];
+    const mode = col.mode ?? (statuses.length <= 2 ? 'tasks' : 'project');
+    return {
+      ...col,
+      mode,
+      statuses,
+    };
+  });
+
+  return {
+    version: typeof raw.version === 'number' ? raw.version : 3,
+    pages: Array.isArray(raw.pages) && raw.pages.length > 0 ? raw.pages : starter.pages,
+    collections: normalizedCollections,
+    records: Array.isArray(raw.records) ? raw.records : starter.records,
+    settings: {
+      ...starter.settings,
+      ...(raw.settings ?? {}),
+    },
+    activeTab: raw.activeTab ?? 'notes',
+    activePageId: raw.activePageId || raw.pages?.[0]?.id || starter.activePageId,
+    activeCollectionId:
+      raw.activeCollectionId ||
+      normalizedCollections[0]?.id ||
+      starter.activeCollectionId,
+  };
 }
 
 function openVaultDb(): Promise<IDBDatabase | null> {
@@ -47,7 +90,7 @@ export async function loadVault(): Promise<VaultState> {
         req.onerror = () => resolve(null);
       });
       if (loaded && Array.isArray(loaded.pages) && loaded.pages.length > 0) {
-        return loaded;
+        return normalizeVaultState(loaded);
       }
     } catch {
       // Fallback to localStorage below
@@ -111,21 +154,5 @@ export function parseVaultJson(raw: string): VaultState {
     throw new Error('Configurações ausentes no backup.');
   }
 
-  const starter = createStarterVault();
-  return {
-    version: typeof parsed.version === 'number' ? parsed.version : 2,
-    pages: parsed.pages,
-    collections: parsed.collections.length > 0 ? parsed.collections : starter.collections,
-    records: parsed.records,
-    settings: {
-      ...starter.settings,
-      ...parsed.settings,
-    },
-    activeTab: parsed.activeTab ?? 'notes',
-    activePageId: parsed.activePageId || parsed.pages[0].id,
-    activeCollectionId:
-      parsed.activeCollectionId ||
-      parsed.collections[0]?.id ||
-      starter.activeCollectionId,
-  };
+  return normalizeVaultState(parsed);
 }

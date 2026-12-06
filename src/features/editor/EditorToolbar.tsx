@@ -12,7 +12,7 @@ import {
 import type { Block } from '../../domain/types';
 
 interface EditorToolbarProps {
-  focusedBlock: Block | undefined;
+  targetBlock: Block | undefined;
   canUndo: boolean;
   onUndo: () => void;
   onOpenSlash: () => void;
@@ -26,7 +26,7 @@ interface EditorToolbarProps {
 }
 
 export function EditorToolbar({
-  focusedBlock,
+  targetBlock,
   canUndo,
   onUndo,
   onOpenSlash,
@@ -38,7 +38,7 @@ export function EditorToolbar({
   onAddBelow,
   onDelete,
 }: EditorToolbarProps) {
-  if (!focusedBlock) return null;
+  if (!targetBlock) return null;
 
   return (
     <div className="editor-toolbar" role="toolbar" aria-label="Ações rápidas do bloco">
@@ -46,7 +46,16 @@ export function EditorToolbar({
         <button
           type="button"
           className="toolbar-chip accent"
-          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={onAddBelow}
+        >
+          <Plus size={15} /> Bloco
+        </button>
+
+        <button
+          type="button"
+          className="toolbar-chip"
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onOpenSlash}
         >
           <Sparkles size={15} /> Tipo
@@ -55,7 +64,7 @@ export function EditorToolbar({
         <button
           type="button"
           className="toolbar-chip"
-          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onOpenWikilink}
         >
           <Link2 size={15} /> [[Link]]
@@ -63,8 +72,8 @@ export function EditorToolbar({
 
         <button
           type="button"
-          className={`toolbar-chip ${focusedBlock.type === 'todo' ? 'active' : ''}`}
-          onMouseDown={(e) => e.preventDefault()}
+          className={`toolbar-chip ${targetBlock.type === 'todo' ? 'active' : ''}`}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onToggleTodo}
         >
           <CheckSquare size={15} /> To-do
@@ -72,8 +81,8 @@ export function EditorToolbar({
 
         <button
           type="button"
-          className={`toolbar-chip ${focusedBlock.type === 'h2' ? 'active' : ''}`}
-          onMouseDown={(e) => e.preventDefault()}
+          className={`toolbar-chip ${targetBlock.type === 'h2' ? 'active' : ''}`}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onToggleH2}
         >
           <Heading2 size={15} /> H2
@@ -83,7 +92,7 @@ export function EditorToolbar({
           type="button"
           className="toolbar-icon-btn"
           aria-label="Mover bloco acima"
-          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onMoveUp}
         >
           <ArrowUp size={16} />
@@ -93,19 +102,10 @@ export function EditorToolbar({
           type="button"
           className="toolbar-icon-btn"
           aria-label="Mover bloco abaixo"
-          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onMoveDown}
         >
           <ArrowDown size={16} />
-        </button>
-
-        <button
-          type="button"
-          className="toolbar-chip"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onAddBelow}
-        >
-          <Plus size={15} /> Bloco
         </button>
 
         {canUndo && (
@@ -113,7 +113,7 @@ export function EditorToolbar({
             type="button"
             className="toolbar-icon-btn"
             aria-label="Desfazer"
-            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={onUndo}
           >
             <Undo2 size={16} />
@@ -124,7 +124,7 @@ export function EditorToolbar({
           type="button"
           className="toolbar-icon-btn danger"
           aria-label="Remover bloco"
-          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => e.preventDefault()}
           onClick={onDelete}
         >
           <Trash2 size={16} />

@@ -4,12 +4,16 @@ import {
   generateId,
   normalizeTitle,
 } from './markdown';
-import { createStarterVault } from './starterVault';
+import {
+  createStarterVault,
+  DEFAULT_TASK_STATUSES,
+} from './starterVault';
 import type {
   Block,
   BlockType,
   CortexSettings,
   DatabaseCollection,
+  DatabaseMode,
   DatabaseRecord,
   MainTab,
   NotePage,
@@ -62,13 +66,27 @@ export type VaultAction =
   | { type: 'REPLACE_PAGE_BLOCKS'; pageId: string; blocks: Block[] }
   | { type: 'IMPORT_PAGES'; pages: NotePage[] }
   | { type: 'SELECT_COLLECTION'; collectionId: string }
-  | { type: 'CREATE_COLLECTION'; title: string; icon?: string }
+  | {
+      type: 'CREATE_COLLECTION';
+      title: string;
+      icon?: string;
+      mode?: DatabaseMode;
+      statuses?: string[];
+    }
+  | {
+      type: 'UPDATE_COLLECTION';
+      collectionId: string;
+      patch: Partial<DatabaseCollection>;
+      statusRenames?: Record<string, string>;
+    }
+  | { type: 'DELETE_COLLECTION'; collectionId: string }
   | {
       type: 'ADD_RECORD';
       collectionId: string;
       input: Omit<DatabaseRecord, 'id' | 'collectionId' | 'createdAt' | 'updatedAt'>;
     }
   | { type: 'UPDATE_RECORD'; recordId: string; patch: Partial<DatabaseRecord> }
+  | { type: 'TOGGLE_RECORD_DONE'; recordId: string }
   | { type: 'DELETE_RECORD'; recordId: string }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<CortexSettings> }
   | { type: 'SET_PIN_HASH'; pinEnabled: boolean; pinHash: string }
@@ -80,6 +98,24 @@ const NON_UNDOABLE_ACTIONS = new Set<VaultAction['type']>([
   'SELECT_PAGE',
   'SELECT_COLLECTION',
 ]);
+
+function sanitizeStatuses(list: string[] | undefined): string[] {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list ?? []) {
+    const clean = item.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(clean);
+  }
+  if (unique.length >= 2) return unique;
+  if (unique.length === 1) {
+    return [unique[0], unique[0] === 'Feito' ? 'A fazer' : 'Feito'];
+  }
+  return [...DEFAULT_TASK_STATUSES];
+}
 
 export function vaultReducer(state: VaultState, action: VaultAction): VaultState {
   const now = Date.now();
@@ -110,7 +146,7 @@ export function vaultReducer(state: VaultState, action: VaultAction): VaultState
         cover: action.options?.cover ?? tpl?.cover ?? 'none',
         parentId: action.options?.parentId ?? null,
         isFavorite: false,
-        tags: action.options?.tags ?? (tpl ? [...tpl.tags] : []),
+        tags: optionsOrTplTags(action.options?.tags, tpl?.tags),
         createdAt: now,
         updatedAt: now,
         blocks:
@@ -338,16 +374,79 @@ export function vaultReducer(state: VaultState, action: VaultAction): VaultState
 
     case 'CREATE_COLLECTION': {
       const clean = action.title.trim() || 'Nova Base';
+      const statuses = sanitizeStatuses(action.statuses);
+      const mode: DatabaseMode =
+        action.mode ?? (statuses.length <= 2 ? 'tasks' : 'project');
       const col: DatabaseCollection = {
         id: generateId('col'),
         title: clean,
-        icon: action.icon || '🗃️',
-        description: 'Base de dados local do Cortex.',
+        icon: action.icon || (mode === 'tasks' ? '✅' : '🗂️'),
+        description:
+          mode === 'tasks'
+            ? 'Lista prática para tarefas e lembretes rápidos.'
+            : 'Base de projetos com etapas personalizáveis.',
+        mode,
+        statuses,
       };
       return {
         ...state,
         collections: [...state.collections, col],
         activeCollectionId: col.id,
+      };
+    }
+
+    case 'UPDATE_COLLECTION': {
+      const target = state.collections.find((c) => c.id === action.collectionId);
+      if (!target) return state;
+
+      const nextStatuses = action.patch.statuses
+        ? sanitizeStatuses(action.patch.statuses)
+        : target.statuses;
+      const validSet = new Set(nextStatuses);
+      const renames = action.statusRenames ?? {};
+
+      const updatedCollections = state.collections.map((c) =>
+        c.id === action.collectionId
+          ? {
+              ...c,
+              ...action.patch,
+              statuses: nextStatuses,
+            }
+          : c
+      );
+
+      const updatedRecords = state.records.map((r) => {
+        if (r.collectionId !== action.collectionId) return r;
+        const renamed = renames[r.status] ?? r.status;
+        if (validSet.has(renamed)) {
+          return renamed === r.status ? r : { ...r, status: renamed, updatedAt: now };
+        }
+        return { ...r, status: nextStatuses[0], updatedAt: now };
+      });
+
+      return {
+        ...state,
+        collections: updatedCollections,
+        records: updatedRecords,
+      };
+    }
+
+    case 'DELETE_COLLECTION': {
+      if (state.collections.length <= 1) return state;
+      const filteredCols = state.collections.filter(
+        (c) => c.id !== action.collectionId
+      );
+      const nextActive =
+        state.activeCollectionId === action.collectionId
+          ? filteredCols[0].id
+          : state.activeCollectionId;
+      return {
+        ...state,
+        collections: filteredCols,
+        activeCollectionId: nextActive,
+        records: state.records.filter(
+          (r) => r.collectionId !== action.collectionId
+        ),
       };
     }
 
@@ -369,6 +468,24 @@ export function vaultReducer(state: VaultState, action: VaultAction): VaultState
           r.id === action.recordId ? { ...r, ...action.patch, updatedAt: now } : r
         ),
       };
+
+    case 'TOGGLE_RECORD_DONE': {
+      const target = state.records.find((r) => r.id === action.recordId);
+      if (!target) return state;
+      const col = state.collections.find((c) => c.id === target.collectionId);
+      const statuses = col?.statuses?.length ? col.statuses : DEFAULT_TASK_STATUSES;
+      const openStatus = statuses[0];
+      const doneStatus = statuses[statuses.length - 1];
+      const nextStatus = target.status === doneStatus ? openStatus : doneStatus;
+      return {
+        ...state,
+        records: state.records.map((r) =>
+          r.id === action.recordId
+            ? { ...r, status: nextStatus, updatedAt: now }
+            : r
+        ),
+      };
+    }
 
     case 'DELETE_RECORD':
       return {
@@ -398,6 +515,12 @@ export function vaultReducer(state: VaultState, action: VaultAction): VaultState
     default:
       return state;
   }
+}
+
+function optionsOrTplTags(optTags?: string[], tplTags?: string[]): string[] {
+  if (optTags) return optTags;
+  if (tplTags) return [...tplTags];
+  return [];
 }
 
 export interface HistoryState {

@@ -1,37 +1,34 @@
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { SlidersHorizontal, Trash2 } from 'lucide-react';
 import type {
   DatabasePriority,
   DatabaseRecord,
-  DatabaseStatus,
   NotePage,
 } from '../../domain/types';
 import { BottomSheet } from '../../ui/BottomSheet';
 
-const STATUSES: DatabaseStatus[] = [
-  'Backlog',
-  'Em progresso',
-  'Revisão',
-  'Concluído',
-];
 const PRIORITIES: DatabasePriority[] = ['Alta', 'Média', 'Baixa'];
 
 interface RecordSheetProps {
   record: DatabaseRecord | null;
+  statuses: string[];
   pages: NotePage[];
   onClose: () => void;
   onUpdate: (recordId: string, patch: Partial<DatabaseRecord>) => void;
   onDelete: (recordId: string) => void;
   onOpenLinkedPage: (pageId: string) => void;
+  onOpenStatusConfig: () => void;
 }
 
 export function RecordSheet({
   record,
+  statuses,
   pages,
   onClose,
   onUpdate,
   onDelete,
   onOpenLinkedPage,
+  onOpenStatusConfig,
 }: RecordSheetProps) {
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -47,7 +44,7 @@ export function RecordSheet({
   if (!record) return null;
 
   return (
-    <BottomSheet open={Boolean(record)} onClose={onClose} title="Editar Registro">
+    <BottomSheet open={Boolean(record)} onClose={onClose} title="Editar Item">
       <div className="sheet-stack">
         <div className="sheet-section">
           <label className="sheet-section-label">Título</label>
@@ -62,9 +59,35 @@ export function RecordSheet({
         </div>
 
         <div className="sheet-section">
-          <label className="sheet-section-label">Status</label>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <label className="sheet-section-label">Status</label>
+            <button
+              type="button"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 12,
+                fontWeight: 700,
+                color: 'var(--cortex-accent)',
+              }}
+              onClick={() => {
+                onClose();
+                onOpenStatusConfig();
+              }}
+            >
+              <SlidersHorizontal size={12} /> Personalizar status
+            </button>
+          </div>
           <div className="chip-row">
-            {STATUSES.map((st) => (
+            {statuses.map((st) => (
               <button
                 key={st}
                 type="button"

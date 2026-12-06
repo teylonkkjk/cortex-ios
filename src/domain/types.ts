@@ -1,6 +1,6 @@
 export type ThemeId = 'obsidian' | 'notion-light' | 'oled';
 
-export type MainTab = 'notes' | 'database' | 'graph' | 'daily';
+export type MainTab = 'notes' | 'database' | 'graph' | 'daily' | 'settings';
 
 export type BlockType =
   | 'paragraph'
@@ -39,17 +39,28 @@ export interface NotePage {
   updatedAt: number;
 }
 
-export type DatabaseStatus = 'Backlog' | 'Em progresso' | 'Revisão' | 'Concluído';
+export type DatabaseStatus = string;
 
 export type DatabasePriority = 'Alta' | 'Média' | 'Baixa';
 
 export type DatabaseViewMode = 'list' | 'kanban' | 'table';
+
+export type DatabaseMode = 'tasks' | 'project';
+
+export interface StatusPreset {
+  id: string;
+  label: string;
+  mode: DatabaseMode;
+  statuses: string[];
+}
 
 export interface DatabaseCollection {
   id: string;
   title: string;
   icon: string;
   description: string;
+  mode: DatabaseMode;
+  statuses: string[];
 }
 
 export interface DatabaseRecord {

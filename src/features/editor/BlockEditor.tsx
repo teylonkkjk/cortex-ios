@@ -81,8 +81,10 @@ export function BlockEditor({
     [page.parentId, vault.pages]
   );
 
-  const focusedBlock = useMemo(
-    () => page.blocks.find((b) => b.id === focusedBlockId),
+  const targetBlock = useMemo(
+    () =>
+      page.blocks.find((b) => b.id === focusedBlockId) ??
+      page.blocks[page.blocks.length - 1],
     [page.blocks, focusedBlockId]
   );
 
@@ -358,42 +360,42 @@ export function BlockEditor({
 
       {!rawMarkdownMode && (
         <EditorToolbar
-          focusedBlock={focusedBlock}
+          targetBlock={targetBlock}
           canUndo={canUndo}
           onUndo={undo}
           onOpenSlash={() => setSlashSheetOpen(true)}
           onOpenWikilink={() => setWikiSheetOpen(true)}
           onToggleTodo={() =>
-            handleApplyBlockType(focusedBlock?.type === 'todo' ? 'paragraph' : 'todo')
+            handleApplyBlockType(targetBlock?.type === 'todo' ? 'paragraph' : 'todo')
           }
           onToggleH2={() =>
-            handleApplyBlockType(focusedBlock?.type === 'h2' ? 'paragraph' : 'h2')
+            handleApplyBlockType(targetBlock?.type === 'h2' ? 'paragraph' : 'h2')
           }
           onMoveUp={() =>
-            focusedBlock &&
+            targetBlock &&
             dispatch({
               type: 'MOVE_BLOCK',
               pageId: page.id,
-              blockId: focusedBlock.id,
+              blockId: targetBlock.id,
               direction: -1,
             })
           }
           onMoveDown={() =>
-            focusedBlock &&
+            targetBlock &&
             dispatch({
               type: 'MOVE_BLOCK',
               pageId: page.id,
-              blockId: focusedBlock.id,
+              blockId: targetBlock.id,
               direction: 1,
             })
           }
-          onAddBelow={() => focusedBlock && handleInsertAfter(focusedBlock.id, 'paragraph')}
+          onAddBelow={() => targetBlock && handleInsertAfter(targetBlock.id, 'paragraph')}
           onDelete={() => {
-            if (!focusedBlock) return;
+            if (!targetBlock) return;
             dispatch({
               type: 'REMOVE_BLOCK',
               pageId: page.id,
-              blockId: focusedBlock.id,
+              blockId: targetBlock.id,
             });
             setFocusedBlockId(null);
             showToast('Bloco removido', { label: 'Desfazer', onClick: undo });
@@ -419,7 +421,7 @@ export function BlockEditor({
             <button
               key={opt.type}
               type="button"
-              className={`slash-tile ${focusedBlock?.type === opt.type ? 'active' : ''}`}
+              className={`slash-tile ${targetBlock?.type === opt.type ? 'active' : ''}`}
               onClick={() => handleApplyBlockType(opt.type)}
             >
               <span className="slash-tile-title">

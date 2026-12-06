@@ -1,6 +1,16 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, Download, Link2, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  CheckSquare,
+  Download,
+  Link2,
+  Plus,
+  SlidersHorizontal,
+  Square,
+  Trash2,
+} from 'lucide-react';
 import { formatDateKey } from '../../domain/markdown';
+import { DEFAULT_TASK_STATUSES, STATUS_PRESETS } from '../../domain/starterVault';
 import type {
   DatabasePriority,
   DatabaseRecord,
@@ -10,37 +20,67 @@ import type {
 import { exportRecordsCsv } from '../../services/fileExport';
 import { useCortex } from '../../state/CortexContext';
 import { BottomSheet } from '../../ui/BottomSheet';
+import { CollectionConfigSheet } from './CollectionConfigSheet';
 import { RecordSheet } from './RecordSheet';
 
-const STATUSES: DatabaseStatus[] = [
-  'Backlog',
-  'Em progresso',
-  'Revisão',
-  'Concluído',
-];
 const PRIORITIES: DatabasePriority[] = ['Alta', 'Média', 'Baixa'];
 
-function nextStatusOf(current: DatabaseStatus): DatabaseStatus {
-  const idx = STATUSES.indexOf(current);
-  return STATUSES[(idx + 1) % STATUSES.length];
+function nextStatusOf(current: DatabaseStatus, statuses: string[]): DatabaseStatus {
+  const idx = statuses.indexOf(current);
+  if (idx === -1) return statuses[0] ?? 'A fazer';
+  return statuses[(idx + 1) % statuses.length];
 }
 
-export function DatabaseView() {
+interface DatabaseViewProps {
+  openNewItemSignal?: number;
+  openConfigSignal?: number;
+}
+
+export function DatabaseView({
+  openNewItemSignal = 0,
+  openConfigSignal = 0,
+}: DatabaseViewProps) {
   const { vault, dispatch, undo, showToast } = useCortex();
   const [viewMode, setViewMode] = useState<DatabaseViewMode>('list');
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [newRecordOpen, setNewRecordOpen] = useState(false);
   const [newCollectionOpen, setNewCollectionOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
 
   const [draftTitle, setDraftTitle] = useState('');
   const [draftPriority, setDraftPriority] = useState<DatabasePriority>('Média');
-  const [draftStatus, setDraftStatus] = useState<DatabaseStatus>('Backlog');
+  const [draftStatus, setDraftStatus] = useState<DatabaseStatus>('A fazer');
   const [draftLinkedPageId, setDraftLinkedPageId] = useState('');
+
   const [newCollectionName, setNewCollectionName] = useState('');
+  const [newCollectionPresetId, setNewCollectionPresetId] = useState('simple');
 
   const activeCollection =
     vault.collections.find((c) => c.id === vault.activeCollectionId) ??
     vault.collections[0];
+
+  const statuses = useMemo(
+    () =>
+      activeCollection?.statuses?.length
+        ? activeCollection.statuses
+        : DEFAULT_TASK_STATUSES,
+    [activeCollection]
+  );
+
+  const doneStatus = statuses[statuses.length - 1];
+
+  useEffect(() => {
+    if (openNewItemSignal > 0) {
+      setDraftStatus(statuses[0] ?? 'A fazer');
+      setNewRecordOpen(true);
+    }
+  }, [openNewItemSignal, statuses]);
+
+  useEffect(() => {
+    if (openConfigSignal > 0) {
+      setConfigOpen(true);
+    }
+  }, [openConfigSignal]);
 
   const scopedRecords = useMemo(
     () => vault.records.filter((r) => r.collectionId === activeCollection?.id),
@@ -52,6 +92,11 @@ export function DatabaseView() {
     [scopedRecords, editingRecordId]
   );
 
+  const openNewRecordSheet = () => {
+    setDraftStatus(statuses[0] ?? 'A fazer');
+    setNewRecordOpen(true);
+  };
+
   const handleCreateRecord = () => {
     const clean = draftTitle.trim();
     if (!clean || !activeCollection) return;
@@ -60,7 +105,7 @@ export function DatabaseView() {
       collectionId: activeCollection.id,
       input: {
         title: clean,
-        status: draftStatus,
+        status: statuses.includes(draftStatus) ? draftStatus : statuses[0],
         priority: draftPriority,
         dueDate: formatDateKey(),
         tags: ['cortex'],
@@ -71,7 +116,7 @@ export function DatabaseView() {
     setDraftTitle('');
     setDraftLinkedPageId('');
     setNewRecordOpen(false);
-    showToast('Item adicionado na base.');
+    showToast('Item adicionado.');
   };
 
   const handleDeleteRecord = (recordId: string) => {
@@ -83,20 +128,29 @@ export function DatabaseView() {
     <div className="view-scroll">
       <div className="view-container">
         <div className="view-header">
-          <div>
+          <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <h2 className="view-title">
               {activeCollection?.icon} {activeCollection?.title}
             </h2>
             <p className="view-subtitle">{activeCollection?.description}</p>
           </div>
 
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => setNewRecordOpen(true)}
-          >
-            <Plus size={16} /> Novo item
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setConfigOpen(true)}
+            >
+              <SlidersHorizontal size={15} /> Status
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={openNewRecordSheet}
+            >
+              <Plus size={16} /> Novo
+            </button>
+          </div>
         </div>
 
         <div className="collections-strip">
@@ -172,31 +226,69 @@ export function DatabaseView() {
           <div className="record-card-list">
             {scopedRecords.map((rec: DatabaseRecord) => {
               const linked = vault.pages.find((p) => p.id === rec.linkedPageId);
+              const isDone = rec.status === doneStatus;
               return (
                 <div
                   key={rec.id}
                   className="record-card"
                   onClick={() => setEditingRecordId(rec.id)}
                 >
-                  <div className="record-card-top">
-                    <span className="record-card-title">{rec.title}</span>
-                    <span className="status-badge">{rec.status}</span>
-                  </div>
-                  <div className="record-card-meta">
-                    <span className={`priority-${rec.priority}`}>● {rec.priority}</span>
-                    <span>{rec.dueDate}</span>
-                    {linked && (
-                      <button
-                        type="button"
-                        className="wikilink-pill"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          dispatch({ type: 'SELECT_PAGE', pageId: linked.id });
-                        }}
-                      >
-                        <Link2 size={11} /> {linked.icon} {linked.title}
-                      </button>
-                    )}
+                  <div className="record-card-row">
+                    <button
+                      type="button"
+                      className="record-check-btn"
+                      aria-label={isDone ? 'Reabrir tarefa' : 'Concluir tarefa'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({ type: 'TOGGLE_RECORD_DONE', recordId: rec.id });
+                      }}
+                    >
+                      {isDone ? (
+                        <CheckSquare size={20} color="var(--cortex-accent)" />
+                      ) : (
+                        <Square size={20} />
+                      )}
+                    </button>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="record-card-top">
+                        <span className={`record-card-title ${isDone ? 'done' : ''}`}>
+                          {rec.title}
+                        </span>
+                        <button
+                          type="button"
+                          className="status-pill-btn"
+                          title="Toque para avançar status"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({
+                              type: 'UPDATE_RECORD',
+                              recordId: rec.id,
+                              patch: { status: nextStatusOf(rec.status, statuses) },
+                            });
+                          }}
+                        >
+                          {rec.status}
+                        </button>
+                      </div>
+
+                      <div className="record-card-meta" style={{ marginTop: 6 }}>
+                        <span className={`priority-${rec.priority}`}>● {rec.priority}</span>
+                        <span>{rec.dueDate}</span>
+                        {linked && (
+                          <button
+                            type="button"
+                            className="wikilink-pill"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              dispatch({ type: 'SELECT_PAGE', pageId: linked.id });
+                            }}
+                          >
+                            <Link2 size={11} /> {linked.icon} {linked.title}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               );
@@ -206,7 +298,7 @@ export function DatabaseView() {
 
         {viewMode === 'kanban' && (
           <div className="kanban-snap-grid">
-            {STATUSES.map((status) => {
+            {statuses.map((status) => {
               const items = scopedRecords.filter((r) => r.status === status);
               return (
                 <div key={status} className="kanban-col">
@@ -216,7 +308,7 @@ export function DatabaseView() {
                   </div>
                   {items.map((item) => {
                     const linked = vault.pages.find((p) => p.id === item.linkedPageId);
-                    const next = nextStatusOf(item.status);
+                    const next = nextStatusOf(item.status, statuses);
                     return (
                       <div
                         key={item.id}
@@ -289,7 +381,19 @@ export function DatabaseView() {
                         </button>
                       </td>
                       <td>
-                        <span className="status-badge">{rec.status}</span>
+                        <button
+                          type="button"
+                          className="status-pill-btn"
+                          onClick={() =>
+                            dispatch({
+                              type: 'UPDATE_RECORD',
+                              recordId: rec.id,
+                              patch: { status: nextStatusOf(rec.status, statuses) },
+                            })
+                          }
+                        >
+                          {rec.status}
+                        </button>
                       </td>
                       <td className={`priority-${rec.priority}`}>{rec.priority}</td>
                       <td>
@@ -327,6 +431,7 @@ export function DatabaseView() {
 
       <RecordSheet
         record={editingRecord}
+        statuses={statuses}
         pages={vault.pages}
         onClose={() => setEditingRecordId(null)}
         onUpdate={(recordId, patch) =>
@@ -334,19 +439,26 @@ export function DatabaseView() {
         }
         onDelete={handleDeleteRecord}
         onOpenLinkedPage={(pageId) => dispatch({ type: 'SELECT_PAGE', pageId })}
+        onOpenStatusConfig={() => setConfigOpen(true)}
+      />
+
+      <CollectionConfigSheet
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        collection={activeCollection}
       />
 
       <BottomSheet
         open={newRecordOpen}
         onClose={() => setNewRecordOpen(false)}
-        title="Novo Registro"
+        title="Novo Item"
       >
         <div className="sheet-stack">
           <div className="sheet-section">
             <label className="sheet-section-label">Título</label>
             <input
               className="field-input"
-              placeholder="Ex: Revisar notas do Sprint..."
+              placeholder="Ex: Comprar cabo USB-C ou revisar módulo..."
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
               autoFocus
@@ -356,7 +468,7 @@ export function DatabaseView() {
           <div className="sheet-section">
             <label className="sheet-section-label">Status inicial</label>
             <div className="chip-row">
-              {STATUSES.map((st) => (
+              {statuses.map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -386,7 +498,7 @@ export function DatabaseView() {
           </div>
 
           <div className="sheet-section">
-            <label className="sheet-section-label">Conectar a uma nota</label>
+            <label className="sheet-section-label">Conectar a uma nota (opcional)</label>
             <select
               className="field-input"
               value={draftLinkedPageId}
@@ -413,19 +525,58 @@ export function DatabaseView() {
         title="Criar Nova Base"
       >
         <div className="sheet-stack">
-          <input
-            className="field-input"
-            placeholder="Nome da base (ex: Estudos, Hábitos)..."
-            value={newCollectionName}
-            onChange={(e) => setNewCollectionName(e.target.value)}
-            autoFocus
-          />
+          <div className="sheet-section">
+            <label className="sheet-section-label">Nome</label>
+            <input
+              className="field-input"
+              placeholder="Ex: Mercado, Rotina, Estudos, Sprint..."
+              value={newCollectionName}
+              onChange={(e) => setNewCollectionName(e.target.value)}
+              autoFocus
+            />
+          </div>
+
+          <div className="sheet-section">
+            <label className="sheet-section-label">Modelo de Status</label>
+            <div className="sheet-stack" style={{ gap: 8 }}>
+              {STATUS_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`sheet-list-row ${
+                    newCollectionPresetId === preset.id ? 'active' : ''
+                  }`}
+                  style={
+                    newCollectionPresetId === preset.id
+                      ? {
+                          borderColor: 'var(--cortex-accent)',
+                          background: 'var(--accent-soft)',
+                        }
+                      : undefined
+                  }
+                  onClick={() => setNewCollectionPresetId(preset.id)}
+                >
+                  <span style={{ fontWeight: 650 }}>{preset.label}</span>
+                  <span className="muted-badge">{preset.statuses.join(' → ')}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <button
             type="button"
             className="btn-primary"
             onClick={() => {
               if (!newCollectionName.trim()) return;
-              dispatch({ type: 'CREATE_COLLECTION', title: newCollectionName });
+              const preset =
+                STATUS_PRESETS.find((p) => p.id === newCollectionPresetId) ??
+                STATUS_PRESETS[0];
+              dispatch({
+                type: 'CREATE_COLLECTION',
+                title: newCollectionName,
+                mode: preset.mode,
+                statuses: preset.statuses,
+              });
               setNewCollectionName('');
               setNewCollectionOpen(false);
             }}
